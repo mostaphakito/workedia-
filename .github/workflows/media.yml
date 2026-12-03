@@ -1,8 +1,41 @@
 name: Media Worker
+
 on:
+  repository_dispatch:
+    types: [process_video]
   workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'رابط الفيديو (يوتيوب/تيك توك)'
+        required: true
+      telegram_id:
+        description: 'معرف التلغرام الخاص بك (Chat ID)'
+        required: true
+
 jobs:
-  test:
+  process:
     runs-on: ubuntu-latest
+    timeout-minutes: 15 
+
     steps:
-      - run: echo "الزر يعمل!"
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download and Process Video
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          # هذا السطر يقرأ الرابط سواء تم إرساله من البوت الرئيسي أو يدوياً
+          VIDEO_URL: ${{ github.event.inputs.video_url || github.event.client_payload.video_url }}
+          CHAT_ID: ${{ github.event.inputs.telegram_id || github.event.client_payload.telegram_id }}
+        run: python main.py
