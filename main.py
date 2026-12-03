@@ -1,9 +1,7 @@
 import os
 import yt_dlp
 import requests
-import json
 
-# جلب البيانات من البيئة (التي مررناها من الـ GitHub Action)
 VIDEO_URL = os.getenv("VIDEO_URL")
 CHAT_ID = os.getenv("CHAT_ID")
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -14,7 +12,6 @@ def send_telegram_message(chat_id, text):
     requests.post(url, json=payload)
 
 def upload_to_gofile(file_path):
-    # رفع الملف إلى GoFile المجاني لتجاوز حد 50 ميجا
     print("Uploading to GoFile...")
     try:
         with open(file_path, 'rb') as f:
@@ -31,9 +28,9 @@ def upload_to_gofile(file_path):
         return None
 
 def process_video():
-    send_telegram_message(CHAT_ID, "⏳ تم استلام طلبك. جاري التحميل والمعالجة بأعلى جودة...")
+    send_telegram_message(CHAT_ID, "⏳ تم استلام طلبك. جاري التحميل...")
     
-    # إعدادات التحميل (أفضل فيديو + أفضل صوت + دمجهم بصيغة mp4)
+    # إعدادات التحميل + خدعة تخطي حماية يوتيوب (player_client)
     ydl_opts = {
         'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
         'outtmpl': 'video.mp4',
@@ -41,24 +38,28 @@ def process_video():
         'quiet': True,
         'no_warnings': True,
         'nocheckcertificate': True,
+        'extractor_args': {
+            'youtube': {
+                'player_client': ['android', 'ios', 'tv', 'mweb'],
+                'player_skip': ['web', 'web_safari']
+            }
+        }
     }
     
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([VIDEO_URL])
             
-        file_size = os.path.getsize("video.mp4") / (1024 * 1024) # حجم الملف بالميجا
+        file_size = os.path.getsize("video.mp4") / (1024 * 1024)
         print(f"Download complete. Size: {file_size:.2f} MB")
         
-        # إذا كان الملف صغيراً (أقل من 50 ميجا)، نرسله مباشرة عبر تليجرام
         if file_size < 50:
             send_telegram_message(CHAT_ID, "✅ تم الانتهاء. جاري الإرسال...")
             url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendVideo"
             with open("video.mp4", "rb") as video:
                 requests.post(url, data={"chat_id": CHAT_ID, "supports_streaming": True}, files={"video": video})
         else:
-            # إذا كان كبيراً، نرفعه على GoFile ونرسل الرابط
-            send_telegram_message(CHAT_ID, f"✅ تم الانتهاء (الحجم: {file_size:.2f} ميجا). جاري رفع الملف للسيرفر لتجاوز حد تليجرام...")
+            send_telegram_message(CHAT_ID, f"✅ تم الانتهاء (الحجم: {file_size:.2f} ميجا). جاري الرفع...")
             download_link = upload_to_gofile("video.mp4")
             
             if download_link:
@@ -69,7 +70,7 @@ def process_video():
                 
     except Exception as e:
         print("Error:", e)
-        send_telegram_message(CHAT_ID, f"❌ حدث خطأ أثناء معالجة الفيديو:\n`{str(e)[:100]}`")
+        send_telegram_message(CHAT_ID, f"❌ حدث خطأ:\n`{str(e)[:100]}`")
 
 if __name__ == "__main__":
     if VIDEO_URL and CHAT_ID and BOT_TOKEN:
