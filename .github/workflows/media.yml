@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: 'رابط الفيديو (يوتيوب/تيك توك)'
+        description: 'رابط الفيديو'
         required: true
       telegram_id:
-        description: 'معرف التلغرام الخاص بك (Chat ID)'
+        description: 'معرف التلغرام'
         required: true
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -35,7 +35,6 @@ jobs:
       - name: Download and Process Video
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          # هذا السطر يقرأ الرابط سواء تم إرساله من البوت الرئيسي أو يدوياً
           VIDEO_URL: ${{ github.event.inputs.video_url || github.event.client_payload.video_url }}
           CHAT_ID: ${{ github.event.inputs.telegram_id || github.event.client_payload.telegram_id }}
         run: python main.py
