@@ -1,14 +1,20 @@
 name: Media Worker
 
 on:
-  # هذا هو السر! يستيقظ فقط عند استلام أمر من البوت
   repository_dispatch:
     types: [process_video]
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'رابط الفيديو (يوتيوب/تيك توك)'
+        required: true
+      telegram_id:
+        description: 'معرف التلغرام الخاص بك (Chat ID)'
+        required: true
 
 jobs:
   process:
     runs-on: ubuntu-latest
-    # لا نحتاج لـ timeout كبير لأنه سينتهي في دقائق
     timeout-minutes: 15 
 
     steps:
@@ -20,14 +26,16 @@ jobs:
         with:
           python-version: '3.10'
 
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
+        run: pip install -r requirements.txt
 
       - name: Download and Process Video
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          # استقبال الرابط والـ ID من البوت الرئيسي
-          VIDEO_URL: ${{ github.event.client_payload.video_url }}
-          CHAT_ID: ${{ github.event.client_payload.telegram_id }}
+          # هذا السطر يقرأ الرابط سواء تم إرساله من البوت الرئيسي أو يدوياً
+          VIDEO_URL: ${{ github.event.inputs.video_url || github.event.client_payload.video_url }}
+          CHAT_ID: ${{ github.event.inputs.telegram_id || github.event.client_payload.telegram_id }}
         run: python main.py
