@@ -15,7 +15,7 @@ on:
 jobs:
   process:
     runs-on: ubuntu-latest
-    timeout-minutes: 20 
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
@@ -26,12 +26,28 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install -U yt-dlp
+          pip install bgutil-ytdlp-pot-provider requests
+
+      - name: Start PO Token Provider
+        run: |
+          echo "Starting PO Token Provider..."
+          docker run -d --name pot-provider -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider:latest
+          sleep 8
+          echo "--- Testing Provider ---"
+          curl -s http://localhost:4416/ping || echo "Ping failed"
+          echo ""
+          docker logs pot-provider
 
       - name: Download and Process Video
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
           VIDEO_URL: ${{ github.event.inputs.video_url || github.event.client_payload.video_url }}
           CHAT_ID: ${{ github.event.inputs.telegram_id || github.event.client_payload.telegram_id }}
         run: python main.py
