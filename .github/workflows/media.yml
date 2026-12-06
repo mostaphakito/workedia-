@@ -6,22 +6,22 @@ on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: 'رابط الفيديو'
+        description: 'رابط الفيديو (للاختبار اليدوي)'
         required: true
       telegram_id:
-        description: 'معرف التلغرام'
+        description: 'معرف التلغرام (للاختبار اليدوي)'
         required: true
 
 jobs:
   process:
     runs-on: ubuntu-latest
-    timeout-minutes: 15 
+    timeout-minutes: 20 
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Setup Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -35,6 +35,7 @@ jobs:
       - name: Download and Process Video
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
           VIDEO_URL: ${{ github.event.inputs.video_url || github.event.client_payload.video_url }}
           CHAT_ID: ${{ github.event.inputs.telegram_id || github.event.client_payload.telegram_id }}
         run: python main.py
