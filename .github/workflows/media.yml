@@ -26,6 +26,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Setup Deno (JS Runtime for yt-dlp)
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
@@ -39,10 +44,7 @@ jobs:
           echo "Starting PO Token Provider..."
           docker run -d --name pot-provider -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider:latest
           sleep 8
-          echo "--- Testing Provider ---"
           curl -s http://localhost:4416/ping || echo "Ping failed"
-          echo ""
-          docker logs pot-provider
 
       - name: Download and Process Video
         env:
