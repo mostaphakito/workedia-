@@ -29,25 +29,47 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # 1. حفظ ملف الكوكيز من الـ Secret إلى ملف على السيرفر
-      - name: Prepare Cookies File
+      # 1. تحويل صيغة Netscape إلى JSON المطلوبة لـ Cobalt
+      - name: Convert Cookies to JSON
         run: |
-          if [ -n "${{ secrets.YOUTUBE_COOKIES }}" ]; then
-            echo "${{ secrets.YOUTUBE_COOKIES }}" > cookies.txt
-            echo "✅ Cookies file created."
-          else
-            echo "⚠️ No cookies provided, YouTube might block the request."
-          fi
+          cat << 'EOF' > convert_cookies.py
+          import json
+          cookies = []
+          try:
+              with open('raw_cookies.txt', 'r', encoding='utf-8') as f:
+                  for line in f:
+                      if line.startswith('#') or not line.strip():
+                          continue
+                      parts = line.strip().split('\t')
+                      if len(parts) >= 7:
+                          cookies.append({
+                              "domain": parts[0],
+                              "hostOnly": parts[1] == "FALSE",
+                              "path": parts[2],
+                              "secure": parts[3] == "TRUE",
+                              "expirationDate": int(parts[4]) if parts[4].isdigit() else None,
+                              "name": parts[5],
+                              "value": parts[6]
+                          })
+              with open('cookies.json', 'w', encoding='utf-8') as f:
+                  json.dump(cookies, f)
+              print("✅ Cookies converted to JSON successfully.")
+          except Exception as e:
+              print(f"❌ Error: {e}")
+          EOF
+          
+          echo "${{ secrets.YOUTUBE_COOKIES }}" > raw_cookies.txt
+          python convert_cookies.py
 
-      # 2. تشغيل Cobalt مع تمرير الكوكيز
+      # 2. تشغيل Cobalt مع ملف cookies.json
       - name: Start Local Cobalt Instance
         run: |
           echo "Starting Cobalt Docker Container..."
           docker run -d --name cobalt \
             -p 9000:9000 \
             -e API_URL=http://localhost:9000 \
-            -e COOKIE_PATH=/cookies.txt \
-            -v $(pwd)/cookies.txt:/cookies.txt:ro \
+            -e COOKIE_PATH=/cookies.json \
+            -v $(pwd)/cookies.json:/cookies.json:ro \
             ghcr.io/imputnet/cobalt:latest
           
           echo "Waiting for Cobalt to boot..."
