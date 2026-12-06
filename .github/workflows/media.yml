@@ -1,93 +1,44 @@
-name: Media Worker
-
-on:
-  repository_dispatch:
-    types: [process_video]
-  workflow_dispatch:
-    inputs:
-      video_url:
-        description: 'رابط الفيديو'
-        required: true
-      telegram_id:
-        description: 'معرف التلغرام'
-        required: true
-
-jobs:
-  process:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20 
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      # 1. تحويل صيغة Netscape إلى JSON المطلوبة لـ Cobalt
-      - name: Convert Cookies to JSON
-        run: |
-          cat << 'EOF' > convert_cookies.py
-          import json
-          cookies = []
-          try:
-              with open('raw_cookies.txt', 'r', encoding='utf-8') as f:
-                  for line in f:
-                      if line.startswith('#') or not line.strip():
-                          continue
-                      parts = line.strip().split('\t')
-                      if len(parts) >= 7:
-                          cookies.append({
-                              "domain": parts[0],
-                              "hostOnly": parts[1] == "FALSE",
-                              "path": parts[2],
-                              "secure": parts[3] == "TRUE",
-                              "expirationDate": int(parts[4]) if parts[4].isdigit() else None,
-                              "name": parts[5],
-                              "value": parts[6]
-                          })
-              with open('cookies.json', 'w', encoding='utf-8') as f:
-                  json.dump(cookies, f)
-              print("✅ Cookies converted to JSON successfully.")
-          except Exception as e:
-              print(f"❌ Error: {e}")
-          EOF
-          
-          echo "${{ secrets.YOUTUBE_COOKIES }}" > raw_cookies.txt
-          python convert_cookies.py
-
-      # 2. تشغيل Cobalt مع ملف cookies.json
-      - name: Start Local Cobalt Instance
-        run: |
-          echo "Starting Cobalt Docker Container..."
-          docker run -d --name cobalt \
-            -p 9000:9000 \
-            -e API_URL=http://localhost:9000 \
-            -e COOKIE_PATH=/cookies.json \
-            -v $(pwd)/cookies.json:/cookies.json:ro \
-            ghcr.io/imputnet/cobalt:latest
-          
-          echo "Waiting for Cobalt to boot..."
-          for i in $(seq 1 30); do
-            if curl -s -o /dev/null -w "%{http_code}" http://localhost:9000 | grep -q "200\|400\|404\|405"; then
-              echo "✅ Cobalt is up and running!"
-              break
-            fi
-            echo "Waiting for Cobalt... ($i/30)"
-            sleep 2
-          done
-          
-          echo "--- Cobalt Container Logs ---"
-          docker logs cobalt
-
-      - name: Download and Process Video
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          VIDEO_URL: ${{ github.event.inputs.video_url || github.event.client_payload.video_url }}
-          CHAT_ID: ${{ github.event.inputs.telegram_id || github.event.client_payload.telegram_id }}
-        run: python main.py
+- name: Convert Cookies to JSON
+  run: |
+    cat << 'EOF' > convert_cookies.py
+    import json
+    
+    cookies = []
+    try:
+        with open('raw_cookies.txt', 'r', encoding='utf-8') as f:
+            for line in f:
+                if line.startswith('#') or not line.strip():
+                    continue
+                parts = line.strip().split('\t')
+                if len(parts) >= 7:
+                    domain = parts[0]
+                    # تصفية الكوكيز: نحتفظ فقط بما يخص يوتيوب وجوجل
+                    if 'youtube' in domain or 'google' in domain:
+                        cookies.append({
+                            "name": parts[5],
+                            "value": parts[6],
+                            "domain": domain,
+                            "path": parts[2],
+                            "secure": parts[3] == "TRUE",
+                            "httpOnly": False,
+                            "sameSite": "None",
+                            "expirationDate": int(parts[4]) if parts[4].isdigit() else None
+                        })
+        
+        # التغليف بمفتاح youtube كما يتطلب Cobalt
+        wrapped = {"youtube": cookies}
+        
+        with open('cookies.json', 'w', encoding='utf-8') as f:
+            json.dump(wrapped, f)
+        
+        print(f"✅ Converted {len(cookies)} YouTube/Google cookies to JSON.")
+    except Exception as e:
+        print(f"❌ Error: {e}")
+    EOF
+    
+    echo "${{ secrets.YOUTUBE_COOKIES }}" > raw_cookies.txt
+    python convert_cookies.py
+    # طباعة أول 200 حرف من الملف للتأكد من صحته
+    echo "--- Preview ---"
+    head -c 200 cookies.json
+    echo ""
