@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: 'رابط الفيديو (للاختبار اليدوي)'
+        description: 'رابط الفيديو'
         required: true
       telegram_id:
-        description: 'معرف التلغرام (للاختبار اليدوي)'
+        description: 'معرف التلغرام'
         required: true
 
 jobs:
@@ -29,8 +29,10 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - name: Install and Update dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -U yt-dlp
 
       - name: Download and Process Video
         env:
