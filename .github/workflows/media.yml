@@ -33,8 +33,20 @@ jobs:
         run: |
           echo "Starting Cobalt Docker Container..."
           docker run -d --name cobalt -p 9000:9000 ghcr.io/imputnet/cobalt:latest
-          echo "Waiting for Cobalt to boot (10 seconds)..."
-          sleep 10
+          
+          echo "Waiting for Cobalt to boot..."
+          # حلقة انتظار ذكية: تنتظر حتى يستجيب السيرفر أو تنتهي 60 ثانية
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null -w "%{http_code}" http://localhost:9000 | grep -q "200\|400\|404\|405"; then
+              echo "✅ Cobalt is up and running!"
+              break
+            fi
+            echo "Waiting for Cobalt... ($i/30)"
+            sleep 2
+          done
+          
+          echo "--- Cobalt Container Logs ---"
+          docker logs cobalt
 
       - name: Download and Process Video
         env:
