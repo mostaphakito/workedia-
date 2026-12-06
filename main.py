@@ -7,7 +7,7 @@ CHAT_ID = os.getenv("CHAT_ID")
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 COOKIES_CONTENT = os.getenv("YOUTUBE_COOKIES")
 
-# تنظيف الرابط من أي إضافات تسبب مشاكل
+# تنظيف الرابط من أي إضافات
 if VIDEO_URL:
     VIDEO_URL = VIDEO_URL.split('?')[0]
 
@@ -36,7 +36,7 @@ def upload_to_gofile(file_path):
         return None
 
 def process_video():
-    send_telegram_message(CHAT_ID, "⏳ تم استلام طلبك. جاري التحميل والمعالجة...")
+    send_telegram_message(CHAT_ID, "⏳ تم استلام طلبك. جاري التحميل...")
     
     cookies_file = 'cookies.txt'
     if COOKIES_CONTENT:
@@ -51,16 +51,15 @@ def process_video():
         'no_warnings': True,
         'nocheckcertificate': True,
         'cookiefile': cookies_file if COOKIES_CONTENT else None,
-        # التمويه كمتصفح ويب حقيقي
+        # التمويه كجهاز آيفون لتجنب صفحة التحقق
         'http_headers': {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept-Language': 'en-US,en;q=0.9',
+            'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
         },
-        # الاعتماد على متصفح الويب لأنه يطابق الكوكيز
+        # استخدام عملاء الأجهزة المحمولة بدلاً من الويب
         'extractor_args': {
             'youtube': {
-                'player_client': ['web', 'mweb'],
-                'player_skip': ['configs'],
+                'player_client': ['ios', 'android', 'tv'],
+                # تم إزالة player_skip لأنها تسبب خطأ ytcfg
             }
         }
     }
