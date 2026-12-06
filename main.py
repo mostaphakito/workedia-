@@ -5,7 +5,6 @@ import requests
 VIDEO_URL = os.getenv("VIDEO_URL")
 CHAT_ID = os.getenv("CHAT_ID")
 BOT_TOKEN = os.getenv("BOT_TOKEN")
-COOKIES_CONTENT = os.getenv("YOUTUBE_COOKIES")
 
 if VIDEO_URL:
     VIDEO_URL = VIDEO_URL.split('?')[0]
@@ -21,27 +20,20 @@ def send_telegram_message(chat_id, text):
 def process_video():
     send_telegram_message(CHAT_ID, "⏳ جاري التحميل...")
 
-    cookies_file = 'cookies.txt'
-    if COOKIES_CONTENT:
-        with open(cookies_file, 'w', encoding='utf-8') as f:
-            f.write(COOKIES_CONTENT)
-
     ydl_opts = {
-        # صيغة مرنة: أي فيديو + أي صوت، أو أفضل ملف جاهز
         'format': 'bv*+ba/b',
         'outtmpl': 'video.%(ext)s',
         'merge_output_format': 'mp4',
         'quiet': False,
         'verbose': True,
         'nocheckcertificate': True,
-        'cookiefile': cookies_file if COOKIES_CONTENT else None,
+        # لا كوكيز - نستخدم android_vr فقط
         'extractor_args': {
             'youtube': {
-                # tv و tv_embedded يعملان بدون n-challenge
-                'player_client': ['tv', 'tv_embedded', 'web'],
-            },
-            'youtubepot-bgutilhttp': {
-                'base_url': ['http://localhost:4416']
+                # android_vr هو أفضل عميل حالياً لسيرفرات مراكز البيانات
+                'player_client': ['android_vr'],
+                # تجاوز فحص web الذي يفرض SABR
+                'player_skip': ['web', 'web_safari', 'tv', 'tv_simply', 'tv_embedded'],
             },
         },
     }
@@ -50,7 +42,6 @@ def process_video():
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(VIDEO_URL, download=True)
             filename = ydl.prepare_filename(info)
-            # بعد الدمج قد يتغير الامتداد
             if not os.path.exists(filename):
                 base = os.path.splitext(filename)[0]
                 for ext in ['.mp4', '.mkv', '.webm']:
