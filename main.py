@@ -18,7 +18,6 @@ def send_telegram_message(chat_id, text):
 
 def download_via_cobalt(video_url):
     print("Connecting to Local Cobalt API...")
-    # استخدام السيرفر المحلي الذي سنشغله في GitHub Action
     api_url = "http://localhost:9000/"
     headers = {
         "Accept": "application/json",
@@ -26,18 +25,20 @@ def download_via_cobalt(video_url):
     }
     data = {
         "url": video_url,
-        "videoQuality": "1080" # يمكنك تغييرها إلى "max" لأعلى جودة
+        "videoQuality": "1080"
     }
     try:
         response = requests.post(api_url, headers=headers, json=data, timeout=60)
         if response.status_code == 200:
             res_data = response.json()
-            # Cobalt يعيد رابطاً مباشراً (tunnel أو redirect)
-            if res_data.get("status") in ["tunnel", "redirect"]:
+            status = res_data.get("status")
+            
+            if status in ["tunnel", "redirect"]:
                 return res_data.get("url")
-            elif res_data.get("status") == "picker":
-                # في حال كان الفيديو يحتوي على عدة ملفات (نادراً)
-                return res_data.get("picker")[0].get("url") if res_data.get("picker") else None
+            elif status == "picker":
+                picker = res_data.get("picker", [])
+                if picker:
+                    return picker[0].get("url")
         
         print(f"Cobalt Error: {response.status_code} - {response.text}")
         return None
