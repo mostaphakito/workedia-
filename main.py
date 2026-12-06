@@ -19,7 +19,7 @@ def send_telegram_message(chat_id, text):
         print(f"Telegram Error: {e}")
 
 def process_video():
-    send_telegram_message(CHAT_ID, "⏳ جاري التحميل عبر PO Token...")
+    send_telegram_message(CHAT_ID, "⏳ جاري التحميل...")
 
     cookies_file = 'cookies.txt'
     if COOKIES_CONTENT:
@@ -27,39 +27,47 @@ def process_video():
             f.write(COOKIES_CONTENT)
 
     ydl_opts = {
-        'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
-        'outtmpl': 'video.mp4',
+        # صيغة مرنة: أي فيديو + أي صوت، أو أفضل ملف جاهز
+        'format': 'bv*+ba/b',
+        'outtmpl': 'video.%(ext)s',
         'merge_output_format': 'mp4',
         'quiet': False,
         'verbose': True,
         'nocheckcertificate': True,
         'cookiefile': cookies_file if COOKIES_CONTENT else None,
-        # تفعيل PO Token Provider
         'extractor_args': {
+            'youtube': {
+                # tv و tv_embedded يعملان بدون n-challenge
+                'player_client': ['tv', 'tv_embedded', 'web'],
+            },
             'youtubepot-bgutilhttp': {
                 'base_url': ['http://localhost:4416']
-            }
-        },
-        'http_headers': {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            },
         },
     }
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([VIDEO_URL])
+            info = ydl.extract_info(VIDEO_URL, download=True)
+            filename = ydl.prepare_filename(info)
+            # بعد الدمج قد يتغير الامتداد
+            if not os.path.exists(filename):
+                base = os.path.splitext(filename)[0]
+                for ext in ['.mp4', '.mkv', '.webm']:
+                    if os.path.exists(base + ext):
+                        filename = base + ext
+                        break
 
-        file_size = os.path.getsize("video.mp4") / (1024 * 1024)
-        print(f"✅ Downloaded: {file_size:.2f} MB")
+        file_size = os.path.getsize(filename) / (1024 * 1024)
+        print(f"✅ Downloaded: {filename} ({file_size:.2f} MB)")
 
         if file_size < 50:
             url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendVideo"
-            with open("video.mp4", "rb") as video:
+            with open(filename, "rb") as video:
                 requests.post(url, data={"chat_id": CHAT_ID, "supports_streaming": True}, files={"video": video})
             send_telegram_message(CHAT_ID, "✅ تم الإرسال!")
         else:
-            # رفع على GoFile
-            with open("video.mp4", 'rb') as f:
+            with open(filename, 'rb') as f:
                 resp = requests.post('https://upload.gofile.io/uploadFile', files={'file': f})
                 data = resp.json()
                 if data['status'] == 'ok':
