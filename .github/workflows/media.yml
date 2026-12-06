@@ -29,11 +29,26 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # 1. حفظ ملف الكوكيز من الـ Secret إلى ملف على السيرفر
+      - name: Prepare Cookies File
+        run: |
+          if [ -n "${{ secrets.YOUTUBE_COOKIES }}" ]; then
+            echo "${{ secrets.YOUTUBE_COOKIES }}" > cookies.txt
+            echo "✅ Cookies file created."
+          else
+            echo "⚠️ No cookies provided, YouTube might block the request."
+          fi
+
+      # 2. تشغيل Cobalt مع تمرير الكوكيز
       - name: Start Local Cobalt Instance
         run: |
           echo "Starting Cobalt Docker Container..."
-          # هنا أضفنا المتغير الذي كان ناقصاً
-          docker run -d --name cobalt -p 9000:9000 -e API_URL=http://localhost:9000 ghcr.io/imputnet/cobalt:latest
+          docker run -d --name cobalt \
+            -p 9000:9000 \
+            -e API_URL=http://localhost:9000 \
+            -e COOKIE_PATH=/cookies.txt \
+            -v $(pwd)/cookies.txt:/cookies.txt:ro \
+            ghcr.io/imputnet/cobalt:latest
           
           echo "Waiting for Cobalt to boot..."
           for i in $(seq 1 30); do
